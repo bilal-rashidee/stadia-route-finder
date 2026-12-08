@@ -11,8 +11,8 @@ Nine common issues when building and deploying MapLibre GL JS + Stadia Maps Geoc
 **Why it happens:** Stadia Maps allows keyless requests from `localhost` / `127.0.0.1` for local testing. Any public domain requires either an `api_key` or Domain Authentication configured in your Stadia Maps dashboard.
 
 **What I observed in DevTools:**
-- Testing the API without a `localhost` origin or valid key returned `HTTP/1.1 401 Unauthorized` with JSON body `{ "error": "No valid authentication provided." }`.
-- *(Live GitHub Pages `401` screenshot and check added after deploying to `bilal-rashidee.github.io`.)*
+- Opening the live GitHub Pages site (`https://bilal-rashidee.github.io/stadia-route-finder/`) before configuring Domain Authentication immediately returned HTTP `401` on vector tile requests (`https://tiles.stadiamaps.com/data/openmaptiles/8/180/114.pbf`) with 12 Console errors.
+- Clicking **Get route** failed on `/geocoding/v1/search?text=Mumbai&size=1` and `Lonavala` with HTTP `401 Unauthorized` and JSON `{ "error": "No valid authentication provided." }`.
 
 **Fix:**
 1. Log into the Stadia Maps dashboard → **Manage Properties** → **Authentication Configuration**.
