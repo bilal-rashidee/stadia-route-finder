@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bilal's Route Finder — Stadia Maps</title>
+  <link rel="icon" href="data:," />
+  <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #1e293b;
+    }
+    #map { position: absolute; inset: 0; }
+    .panel {
+      position: absolute;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      width: 350px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.96);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+      border: 1px solid #e2e8f0;
+    }
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .subtitle {
+      margin: 4px 0 12px;
+      font-size: 12px;
+      color: #64748b;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin: 10px 0 4px;
+      color: #334155;
+    }
+    input, select, button {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      font-size: 14px;
+    }
+    input:focus, select:focus {
+      outline: 2px solid #0f766e;
+      border-color: #0f766e;
+    }
+    .btn-primary {
+      margin-top: 12px;
+      background: #0f766e;
+      color: #ffffff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    .btn-primary:hover { opacity: 0.92; }
+    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+    .btn-secondary {
+      width: auto;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #f1f5f9;
+      color: #0f172a;
+      border: 1px solid #cbd5e1;
+      cursor: pointer;
+    }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .swap-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 6px;
+    }
+    .status {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+    }
+    .status.error {
+      display: block;
+      background: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+    }
+    .status.info {
+      display: block;
+      background: #f0fdfa;
+      color: #115e59;
+      border: 1px solid #99f6e4;
+    }
+    .summary {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      display: none;
+    }
+    .summary strong {
+      font-size: 15px;
+      color: #0f172a;
+    }
+    .directions {
+      margin: 10px 0 0;
+      padding-left: 18px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #334155;
+    }
+    .directions li {
+      margin-bottom: 6px;
+    }
+    .directions span {
+      color: #64748b;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div class="panel">
+    <div class="header-row">
+      <h1>Bilal's Route Finder</h1>
+      <button id="themeToggle" class="btn-secondary" type="button">Dark map</button>
+    </div>
+    <p class="subtitle">Stadia Maps Geocoding + Routing with MapLibre GL JS</p>
+
+    <label for="from">From</label>
+    <input id="from" type="text" value="Mumbai" placeholder="Starting city or address" />
+
+    <div class="swap-row">
+      <button id="swap" class="btn-secondary" type="button" title="Swap From and To">⇅ Swap</button>
+    </div>
+
+    <label for="to" style="margin-top: 4px;">To</label>
+    <input id="to" type="text" value="Lonavala" placeholder="Destination city or address" />
+
+    <label for="mode">Travel mode</label>
+    <select id="mode">
+      <option value="auto">Driving</option>
+      <option value="pedestrian">Walking</option>
+      <option value="bicycle">Bicycle</option>
+    </select>
+
+    <label for="apiKey">Stadia API key (optional on localhost)</label>
+    <input id="apiKey" type="password" placeholder="Leave blank on localhost or authorized domain" />
+
+    <button id="go" class="btn-primary" type="button">Get route</button>
+
+    <div id="status" class="status"></div>
+
+    <div id="summary" class="summary">
+      <div id="stats"></div>
+      <ol id="directions" class="directions"></ol>
+    </div>
+  </div>
+
+  <script>
+    const LIGHT_STYLE = 'https://tiles.stadiamaps.com/styles/alidade_smooth.json';
+    const DARK_STYLE = 'https://tiles.stadiamaps.com/styles/alidade_smooth_dark.json';
+    const ROUTE_COLOR = '#0f766e';
+
+    const map = new maplibregl.Map({
+      container: 'map',
+      style: LIGHT_STYLE,
+      center: [73.5, 18.8],
+      zoom: 8
+    });
+
+    map.addControl(new maplibregl.NavigationControl(), 'top-right');
+
+    let markers = [];
+    let isDark = false;
+    let lastRoute = null;
+
+    function withKey(url) {
+      const key = document.getElementById('apiKey').value.trim();
+      if (!key) return url;
+      const sep = url.includes('?') ? '&' : '?';
+      return `${url}${sep}api_key=${encodeURIComponent(key)}`;
+    }
+
+    function explain(status, fallback) {
+      if (status === 401) {
+        return '401 Unauthorized: Stadia Maps rejected this request. Keyless access only works on localhost or an authorized domain, or the API key is missing/invalid.';
+      }
+      if (status === 403) {
+        return '403 Forbidden: Your API key or domain is not allowed to access this endpoint or plan resource.';
+      }
+      if (status === 429) {
+        return '429 Too Many Requests: Rate limit or credit quota exceeded. Slow down requests or check your Stadia dashboard usage.';
+      }
+      return fallback || `Request failed with HTTP ${status}.`;
+    }
+
+    async function geocode(place) {
+      const url = withKey(`https://api.stadiamaps.com/geocoding/v1/search?text=${encodeURIComponent(place)}&size=1`);
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(explain(res.status, `Geocoding failed for "${place}" (${res.status}).`));
+      }
+      const data = await res.json();
+      if (!data.features || data.features.length === 0) {
+        throw new Error(`No location found for "${place}". Try a more specific city or address.`);
+      }
+      const feature = data.features[0];
+      return {
+        coords: feature.geometry.coordinates, // [lon, lat]
+        label: feature.properties.label || place
+      };
+    }
+
+    async function route(start, end, costing) {
+      const url = withKey('https://api.stadiamaps.com/route/v1');
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          locations: [
+            { lat: start.coords[1], lon: start.coords[0] },
+            { lat: end.coords[1], lon: end.coords[0] }
+          ],
+          costing: costing,
+          units: 'kilometers'
+        })
+      });
+      if (!res.ok) {
+        let detail = '';
+        try {
+          const errJson = await res.json();
+          detail = errJson.error || errJson.message || '';
+        } catch (_) {}
+        throw new Error(explain(res.status, `Routing failed (${res.status})${detail ? ': ' + detail : '.'}`));
+      }
+      return res.json();
+    }
+
+    function decodePolyline(str, precision = 6) {
+      let index = 0;
+      let lat = 0;
+      let lng = 0;
+      const coordinates = [];
+      const factor = Math.pow(10, precision);
+
+      while (index < str.length) {
+        let result = 0;
+        let shift = 0;
+        let byte;
+        do {
+          byte = str.charCodeAt(index++) - 63;
+          result |= (byte & 0x1f) << shift;
+          shift += 5;
+        } while (byte >= 0x20);
+        const dlat = (result & 1) ? ~(result >> 1) : (result >> 1);
+        lat += dlat;
+
+        result = 0;
+        shift = 0;
+        do {
+          byte = str.charCodeAt(index++) - 63;
+          result |= (byte & 0x1f) << shift;
+          shift += 5;
+        } while (byte >= 0x20);
+        const dlng = (result & 1) ? ~(result >> 1) : (result >> 1);
+        lng += dlng;
+
+        coordinates.push([lng / factor, lat / factor]);
+      }
+      return coordinates;
+    }
+
+    function formatDuration(seconds) {
+      const mins = Math.round(seconds / 60);
+      if (mins < 60) return `${mins} min`;
+      const hrs = Math.floor(mins / 60);
+      const rem = mins % 60;
+      return rem ? `${hrs} hr ${rem} min` : `${hrs} hr`;
+    }
+
+    function showStatus(msg, type = 'info') {
+      const el = document.getElementById('status');
+      el.textContent = msg;
+      el.className = `status ${type}`;
+    }
+
+    function clearStatus() {
+      const el = document.getElementById('status');
+      el.textContent = '';
+      el.className = 'status';
+    }
+
+    function drawRoute(coords, start, end, fit = true) {
+      lastRoute = { coords, start, end };
+      const geojson = {
+        type: 'Feature',
+        geometry: {
+          type: 'LineString',
+          coordinates: coords
+        }
+      };
+
+      if (map.getSource('route')) {
+        map.getSource('route').setData(geojson);
+      } else {
+        map.addSource('route', { type: 'geojson', data: geojson });
+        map.addLayer({
+          id: 'route-line',
+          type: 'line',
+          source: 'route',
+          layout: {
+            'line-join': 'round',
+            'line-cap': 'round'
+          },
+          paint: {
+            'line-color': isDark ? '#2dd4bf' : ROUTE_COLOR,
+            'line-width': 5,
+            'line-opacity': 0.9
+          }
+        });
+      }
+
+      markers.forEach((m) => m.remove());
+      markers = [
+        new maplibregl.Marker({ color: '#16a34a' }).setLngLat(start.coords).setPopup(new maplibregl.Popup().setText(`From: ${start.label}`)).addTo(map),
+        new maplibregl.Marker({ color: '#dc2626' }).setLngLat(end.coords).setPopup(new maplibregl.Popup().setText(`To: ${end.label}`)).addTo(map)
+      ];
+
+      if (fit) {
+        const bounds = new maplibregl.LngLatBounds();
+        coords.forEach((c) => {
+          if (c[0] >= -180 && c[0] <= 180 && c[1] >= -90 && c[1] <= 90) {
+            bounds.extend(c);
+          }
+        });
+        if (!bounds.isEmpty()) {
+          map.fitBounds(bounds, { padding: { top: 60, right: 60, bottom: 60, left: 390 } });
+        }
+      }
+    }
+
+    async function handleRoute() {
+      const fromText = document.getElementById('from').value.trim();
+      const toText = document.getElementById('to').value.trim();
+      const mode = document.getElementById('mode').value;
+      const btn = document.getElementById('go');
+      const summaryEl = document.getElementById('summary');
+      const statsEl = document.getElementById('stats');
+      const dirsEl = document.getElementById('directions');
+
+      if (!fromText || !toText) {
+        showStatus('Please enter both a starting place and a destination.', 'error');
+        return;
+      }
+
+      clearStatus();
+      summaryEl.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = 'Finding route...';
+
+      try {
+        showStatus('Geocoding locations...', 'info');
+        const [start, end] = await Promise.all([geocode(fromText), geocode(toText)]);
+
+        showStatus('Calculating route...', 'info');
+        const data = await route(start, end, mode);
+        const leg = data.trip.legs[0];
+        const coords = decodePolyline(leg.shape, 6);
+
+        drawRoute(coords, start, end);
+
+        const distKm = data.trip.summary.length.toFixed(1);
+        const timeStr = formatDuration(data.trip.summary.time);
+        statsEl.innerHTML = `<strong>${distKm} km · ${timeStr}</strong><div style="font-size:12px;color:#64748b;margin-top:2px;">${start.label} → ${end.label}</div>`;
+
+        dirsEl.innerHTML = '';
+        leg.maneuvers.forEach((m) => {
+          const li = document.createElement('li');
+          const stepDist = m.length > 0 ? ` <span>(${m.length.toFixed(2)} km)</span>` : '';
+          li.innerHTML = `${m.instruction}${stepDist}`;
+          dirsEl.appendChild(li);
+        });
+
+        summaryEl.style.display = 'block';
+        clearStatus();
+      } catch (err) {
+        console.error(err);
+        showStatus(err.message || 'Failed to fetch route. Check the browser Console and Network tabs.', 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Get route';
+      }
+    }
+
+    document.getElementById('swap').addEventListener('click', () => {
+      const fromInput = document.getElementById('from');
+      const toInput = document.getElementById('to');
+      const temp = fromInput.value;
+      fromInput.value = toInput.value;
+      toInput.value = temp;
+    });
+
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      isDark = !isDark;
+      document.getElementById('themeToggle').textContent = isDark ? 'Light map' : 'Dark map';
+      map.once('style.load', () => {
+        if (lastRoute) {
+          drawRoute(lastRoute.coords, lastRoute.start, lastRoute.end, false);
+        }
+      });
+      map.setStyle(isDark ? DARK_STYLE : LIGHT_STYLE, { diff: false });
+    });
+
+    document.getElementById('go').addEventListener('click', handleRoute);
+  </script>
+</body>
+</html>
