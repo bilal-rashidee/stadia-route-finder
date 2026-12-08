@@ -12,11 +12,11 @@ Nine common issues when building and deploying MapLibre GL JS + Stadia Maps Geoc
 
 **What I observed in DevTools:**
 - Testing the API without a `localhost` origin or valid key returned `HTTP/1.1 401 Unauthorized` with JSON body `{ "error": "No valid authentication provided." }`.
-- *(Live GitHub Pages `401` screenshot and check added after deploying to `USERNAME.github.io`.)*
+- *(Live GitHub Pages `401` screenshot and check added after deploying to `bilal-rashidee.github.io`.)*
 
 **Fix:**
 1. Log into the Stadia Maps dashboard → **Manage Properties** → **Authentication Configuration**.
-2. Add your exact live hostname (e.g., `USERNAME.github.io`) without `https://` or trailing paths.
+2. Add your exact live hostname (e.g., `bilal-rashidee.github.io`) without `https://` or trailing paths.
 3. Leave the API key field blank in public client-side code so no secret key is committed to GitHub.
 
 ---
@@ -100,7 +100,7 @@ Then open `http://localhost:8000`.
 
 **Why it happens:** The hostname configured in the dashboard does not match the `Origin` or `Referer` header sent by the browser (for example, `www.example.com` vs `example.com`, or including `https://` or a repo path like `/stadia-route-finder/`).
 
-**Fix:** Open DevTools → **Network**, click any failing `401` request, check **Request Headers** (`Origin` and `Referer`), and ensure the exact host (e.g. `USERNAME.github.io`) is listed under **Manage Properties → Authentication Configuration**.
+**Fix:** Open DevTools → **Network**, click any failing `401` request, check **Request Headers** (`Origin` and `Referer`), and ensure the exact host (e.g. `bilal-rashidee.github.io`) is listed under **Manage Properties → Authentication Configuration**.
 
 ---
 

@@ -2,8 +2,8 @@
 
 A lightweight route finder built with **MapLibre GL JS** and the **Stadia Maps** Geocoding (`/geocoding/v1/search`) and Standard Routing (`/route/v1`) APIs, paired with a DevTools-verified troubleshooting guide and sample customer support replies.
 
-- **Live demo:** https://USERNAME.github.io/stadia-route-finder/
-- **Repository:** https://github.com/USERNAME/stadia-route-finder
+- **Live demo:** https://bilal-rashidee.github.io/stadia-route-finder/
+- **Repository:** https://github.com/bilal-rashidee/stadia-route-finder
 
 ## Features
 
